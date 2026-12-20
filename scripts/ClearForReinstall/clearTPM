@@ -1,0 +1,26 @@
+On Ubuntu, you can clear the TPM 2.0 using tpm2-tools.
+1. Install the tools
+sudo apt install tpm2-tools
+
+2. Inspect the TPM
+sudo tpm2_getcap properties-fixed
+
+Check whether clearing is permitted:
+sudo tpm2_getcap properties-variable
+
+3. Clear the TPM
+sudo tpm2_clear -c p
+
+Here, -c p specifies the platform hierarchy.
+
+Alternatively, use the lockout hierarchy:
+sudo tpm2_clear -c l
+
+The platform hierarchy may be inaccessible from Linux because of firmware restrictions. If neither command succeeds, clear the TPM through the BIOS/UEFI interface.
+4. Check the resulting state
+sudo tpm2_getcap handles-persistent
+sudo tpm2_getcap handles-nv-index
+sudo tpm2_getcap properties-variable
+
+Important for our HCI rebuild
+Clearing the TPM invalidates the existing Clevis TPM2 bindings used to automatically unlock our LUKS-encrypted system disks.

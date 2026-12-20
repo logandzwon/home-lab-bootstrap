@@ -1,0 +1,13 @@
+sudo apt install tpm2-tools
+sudo tpm2_getcap properties-fixed
+sudo tpm2_getcap properties-variable
+sudo tpm2_clear -c p
+sudo tpm2_clear -c l
+sudo tpm2_getcap handles-persistent
+sudo tpm2_getcap handles-nv-index
+sudo tpm2_getcap properties-variable
+
+sudo sgdisk --zap-all /dev/sda
+sudo sgdisk --zap-all /dev/sdb
+
+sudo shutdown -h now

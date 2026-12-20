@@ -1,0 +1,50 @@
+
+
+
+
+echo "=== CLUSTER NODES ==="
+kubectl get nodes -o wide
+
+echo "=== API SERVER HEALTH ==="
+kubectl get --raw='/readyz?verbose'
+echo
+
+echo "=== NODE RESOURCE UTILIZATION ==="
+kubectl top nodes
+
+echo "=== UNHEALTHY PODS ==="
+kubectl get pods -A \
+    --field-selector=status.phase!=Running,status.phase!=Succeeded
+
+echo "=== DEPLOYMENTS ==="
+kubectl get deployments -A
+
+echo "=== DAEMONSETS ==="
+kubectl get daemonsets -A
+
+echo "=== STATEFULSETS ==="
+kubectl get statefulsets -A
+
+echo "=== GATEWAYS ==="
+kubectl get gateway -A
+
+echo "=== HTTP ROUTES ==="
+kubectl get httproute -A
+
+echo "=== CERTIFICATES ==="
+kubectl get certificates -A
+
+echo "=== STORAGE CLASSES ==="
+kubectl get storageclass
+
+echo "=== PERSISTENT VOLUMES ==="
+kubectl get pv
+
+echo "=== PERSISTENT VOLUME CLAIMS ==="
+kubectl get pvc -A
+
+echo "=== RECENT WARNINGS ==="
+kubectl get events -A \
+    --field-selector type=Warning \
+    --sort-by='.lastTimestamp' | tail -20
+

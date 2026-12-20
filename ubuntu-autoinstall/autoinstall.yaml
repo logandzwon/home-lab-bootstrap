@@ -1,0 +1,336 @@
+autoinstall:
+  version: 1
+
+  early-commands:
+    - |
+      timeout 15 sh -c '
+        until ip -4 route show default | grep -q default; do
+          sleep 2
+        done
+      ' || true
+
+    - |
+      set -eu
+      umask 077
+      passphrase=$(openssl rand -hex 32)
+      test "${#passphrase}" -eq 64
+      printf '%s' "$passphrase" > /run/luks-recovery.key
+      chmod 0600 /run/luks-recovery.key
+      unset passphrase
+
+    - |
+      set -eu
+
+      test -x /usr/sbin/cryptsetup
+      test ! -e /usr/local/sbin/cryptsetup
+
+      cat > /usr/local/sbin/cryptsetup <<'SCRIPT'
+      #!/bin/sh
+
+      if [ "$#" -eq 3 ] &&
+         [ "$1" = "luksFormat" ] &&
+         [ "$3" = "/run/luks-recovery.key" ]; then
+
+          exec /usr/sbin/cryptsetup \
+              --type luks2 \
+              --cipher aes-xts-plain64 \
+              --key-size 256 "$@"
+      fi
+
+      exec /usr/sbin/cryptsetup "$@"
+      SCRIPT
+
+      chmod 0755 /usr/local/sbin/cryptsetup
+
+      hash -r
+      test "$(command -v cryptsetup)" = /usr/local/sbin/cryptsetup
+
+  refresh-installer:
+    update: true
+
+  apt:
+    conf: |
+      Acquire::Languages "none";
+      Acquire::Retries "3";
+      Acquire::http::Timeout "15";
+
+  interactive-sections: []
+
+  locale: en_US.UTF-8
+  timezone: America/New_York
+
+  keyboard:
+    layout: us
+
+  source:
+    id: ubuntu-server-minimal
+
+  identity:
+    hostname: lab0
+    realname: docker
+    username: docker
+    password: '$6$jPHfQ18x6DE64i0Z$mFaJOhwS2uq8UAwpAQ.h97AyGHKzLy.NWtIYG5PCAb05NthawO8UkgZBl3/bVbsgCBRfmKsC6H3dvNIOPUQVF/'
+
+  ssh:
+    install-server: true
+    allow-pw: true
+    authorized-keys:
+      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK21HpMQZCQxysgAObUBV0AhIZSMtj1SeyD8yT9kssGg logand@TheBlacPrincess'
+
+  packages:
+    - locales
+    - cryptsetup
+    - cryptsetup-bin
+    - dracut
+    - clevis
+    - clevis-luks
+    - clevis-tpm2
+    - clevis-dracut
+    - clevis-systemd
+    - tpm2-tools
+
+  storage:
+    swap:
+      size: 0
+
+    config:
+      - type: disk
+        id: disk0
+        match:
+          - ssd: true
+            size: largest
+          - ssd: false
+            size: largest
+        ptable: gpt
+        wipe: superblock-recursive
+        preserve: false
+        grub_device: false
+
+      # EFI partition
+      - type: partition
+        id: efi
+        device: disk0
+        size: 1G
+        flag: boot
+        grub_device: true
+
+      # Boot partition
+      - type: partition
+        id: boot
+        device: disk0
+        size: 2G
+
+      # Physical partition for encrypted storage
+      - type: partition
+        id: lvm
+        device: disk0
+        size: -1
+        wipe: superblock
+
+      # LUKS encrypted container
+      - type: dm_crypt
+        id: cryptroot
+        dm_name: cryptroot
+        volume: lvm
+        cipher: aes-xts-plain64
+        keysize: '256'
+        keyfile: /run/luks-recovery.key
+        options:
+          - luks
+
+      # LVM volume group inside LUKS
+      - type: lvm_volgroup
+        id: vg0
+        name: ubuntu-vg
+        devices:
+          - cryptroot
+
+      # Logical volumes
+      - type: lvm_partition
+        id: lv-root
+        name: root
+        volgroup: vg0
+        size: 20G
+
+      # Filesystems
+      - type: format
+        id: fs-efi
+        volume: efi
+        fstype: fat32
+
+      - type: format
+        id: fs-boot
+        volume: boot
+        fstype: ext4
+
+      - type: format
+        id: fs-root
+        volume: lv-root
+        fstype: ext4
+
+      # Mount points
+      - type: mount
+        id: mount-root
+        device: fs-root
+        path: /
+
+      - type: mount
+        id: mount-boot
+        device: fs-boot
+        path: /boot
+
+      - type: mount
+        id: mount-efi
+        device: fs-efi
+        path: /boot/efi
+
+
+  updates: all
+
+  shutdown: reboot
+
+  late-commands:
+    # Preserve the generated recovery passphrase
+    - |
+      install -o root -g root -m 0600 \
+        /run/luks-recovery.key \
+        /target/root/.luks-recovery
+
+    # Verify encryption and enroll TPM2
+    - |
+      curtin in-target --target=/target -- bash -c '
+        set -euo pipefail
+
+        status=$(cryptsetup status cryptroot)
+
+        device=$(printf "%s\n" "$status" |
+          awk "/^[[:space:]]*device:/ {print \$2}")
+
+        test -b "$device"
+
+        cryptsetup isLuks --type luks2 "$device"
+
+        printf "%s\n" "$status" |
+          grep -Eq "cipher:[[:space:]]+aes-xts-plain64"
+
+        printf "%s\n" "$status" |
+          grep -Eq "keysize:[[:space:]]+256[[:space:]]"
+
+        cryptsetup open --test-passphrase \
+          --key-file /root/.luks-recovery "$device"
+
+        pcr_bank=""
+
+        for bank in sha256 sha1; do
+          if tpm2_pcrread "$bank:7" |
+            grep -Eq "^[[:space:]]+7[[:space:]]*:[[:space:]]*0x[0-9a-fA-F]*[1-9a-fA-F]"; then
+
+            pcr_bank="$bank"
+            break
+          fi
+        done
+
+        test -n "$pcr_bank"
+
+        if [ "$pcr_bank" = "sha1" ]; then
+          echo "WARNING: SHA256 unavailable; using SHA1 PCR7"
+        fi
+
+        echo "Enrolling TPM2 using $pcr_bank PCR7"
+
+        clevis luks bind -y \
+          -d "$device" \
+          -k /root/.luks-recovery \
+          tpm2 "{\"pcr_bank\":\"$pcr_bank\",\"pcr_ids\":\"7\"}"
+
+        clevis luks list -d "$device"
+      '
+
+    # Generate and configure US English locale
+    - |
+      curtin in-target --target=/target -- \
+        locale-gen en_US.UTF-8
+
+      curtin in-target --target=/target -- \
+        update-locale LANG=en_US.UTF-8
+
+    # Configure GRUB authentication
+    - |
+      cat > /target/root/.autousb-grub-setup.sh <<'SCRIPT'
+      #!/bin/bash
+      set -euo pipefail
+      umask 077
+
+      key=/root/.luks-recovery
+      test -s "$key"
+
+      hash=$(
+          {
+              cat "$key"
+              printf '\n'
+              cat "$key"
+              printf '\n'
+          } |
+          LC_ALL=C setsid --wait grub-mkpasswd-pbkdf2 |
+          grep -o 'grub\.pbkdf2\.sha512\.[^[:space:]]*'
+      )
+
+      test -n "$hash"
+
+      cat > /etc/grub.d/01_autousb_auth <<EOF
+      #!/bin/sh
+      cat <<'GRUB'
+      set superusers="root"
+      export superusers
+      password_pbkdf2 root $hash
+      GRUB
+      EOF
+
+      chmod 0700 /etc/grub.d/01_autousb_auth
+
+      mkdir -p /etc/default/grub.d
+
+      cat > /etc/default/grub.d/99-autousb-security.cfg <<'EOF'
+      GRUB_DISABLE_RECOVERY=true
+      EOF
+
+      sed -i '/^CLASS="/ {
+        /--unrestricted/! s/"$/ --unrestricted"/
+      }' /etc/grub.d/10_linux
+
+      grep -q '^CLASS=.*--unrestricted' \
+        /etc/grub.d/10_linux
+
+      unset hash
+      SCRIPT
+
+      curtin in-target --target=/target -- \
+        bash /root/.autousb-grub-setup.sh
+
+      rm -f /target/root/.autousb-grub-setup.sh
+
+    # Rebuild initramfs
+    - |
+      curtin in-target --target=/target -- \
+        dracut --regenerate-all --force
+
+    # Rebuild and validate GRUB
+    - |
+      curtin in-target --target=/target -- bash -c '
+        set -e
+
+        update-grub
+
+        grub-script-check /boot/grub/grub.cfg
+
+        grep -q "^password_pbkdf2 root grub\.pbkdf2\.sha512\." \
+          /boot/grub/grub.cfg
+
+        grep -q "^menuentry .*--unrestricted" \
+          /boot/grub/grub.cfg
+      '
+
+    # Remove temporary installer credentials and wrapper
+    - |
+      rm -f /run/luks-recovery.key
+      rm -f /usr/local/sbin/cryptsetup

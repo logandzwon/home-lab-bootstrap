@@ -1,0 +1,19 @@
+#cloud-config
+
+hostname: autousb-rescue
+
+users:
+  - name: rescue
+    shell: /bin/bash
+    groups: sudo
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK21HpMQZCQxysgAObUBV0AhIZSMtj1SeyD8yT9kssGg logand@TheBlacPrincess'
+
+ssh_pwauth: false
+disable_root: true
+
+runcmd:
+  - [snap, stop, subiquity]
+  - [systemctl, start, ssh.service]
