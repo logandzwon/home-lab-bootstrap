@@ -120,6 +120,15 @@ autoinstall:
         device: disk0
         size: 2G
 
+      # Physical partition for Ceph storage
+      - type: partition
+        id: ceph-db
+        device: disk0
+        size: 76G
+        flag: lvm
+        partition_name: ceph-db
+        wipe: superblock
+
       # Physical partition for encrypted storage
       - type: partition
         id: lvm
@@ -150,7 +159,7 @@ autoinstall:
         id: lv-root
         name: root
         volgroup: vg0
-        size: 20G
+        size: 48G
 
       # Filesystems
       - type: format
@@ -245,6 +254,19 @@ autoinstall:
 
         clevis luks list -d "$device"
       '
+
+    # Configure passwordless sudo for docker
+    - |
+      set -eu
+
+      printf '%s\n' 'docker ALL=(ALL:ALL) NOPASSWD: ALL' \
+        > /target/etc/sudoers.d/docker
+
+      chown root:root /target/etc/sudoers.d/docker
+      chmod 0440 /target/etc/sudoers.d/docker
+
+      curtin in-target --target=/target -- \
+        visudo -cf /etc/sudoers.d/docker
 
     # Generate and configure US English locale
     - |

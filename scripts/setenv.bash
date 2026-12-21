@@ -1,4 +1,4 @@
 #!/bin/bash
 # set
 
-source ./ansible/.venv/bin/activate
+source ./infrastructure/.venv/bin/activate

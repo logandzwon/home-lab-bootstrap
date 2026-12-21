@@ -34,4 +34,4 @@ echo
 export UNIFI_API_KEY
 
 
-source ../ansible/.venv/bin/activate
+source ./infrastructure/.venv/bin/activate

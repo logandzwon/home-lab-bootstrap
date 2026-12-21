@@ -4,8 +4,13 @@ workloads
 
 # ISOs
 *.iso
+/iso/
+/windows-autoinstall/build/
+/windows-autoinstall/iso/
+/windows-autoinstall/output/
 
 # Secrets & local config
+*.password
 .env
 .env.local
 secrets
