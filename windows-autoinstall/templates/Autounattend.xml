@@ -32,7 +32,7 @@
                     <InstallFrom>
                         <MetaData wcm:action="add">
                             <Key>/IMAGE/INDEX</Key>
-                            <Value>6</Value>
+                            <Value>1</Value>
                         </MetaData>
                     </InstallFrom>
                     <InstallTo>
@@ -46,6 +46,25 @@
             <UserData>
                 <AcceptEula>true</AcceptEula>
             </UserData>
+
+        </component>
+
+    </settings>
+
+
+    <settings pass="offlineServicing">
+
+        <component name="Microsoft-Windows-PnpCustomizationsNonWinPE"
+                   processorArchitecture="amd64"
+                   publicKeyToken="31bf3856ad364e35"
+                   language="neutral"
+                   versionScope="nonSxS">
+
+            <DriverPaths>
+                <PathAndCredentials wcm:action="add" wcm:keyValue="1">
+                    <Path>__MEDIA_ROOT__drivers\virtio</Path>
+                </PathAndCredentials>
+            </DriverPaths>
 
         </component>
 

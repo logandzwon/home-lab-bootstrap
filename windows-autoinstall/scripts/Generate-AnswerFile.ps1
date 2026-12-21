@@ -5,6 +5,10 @@ param(
     [ValidateRange(0, 65535)]
     [int]$DiskNumber,
 
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^[A-Za-z]:\\$')]
+    [string]$MediaRoot,
+
     [string]$Template = "$PSScriptRoot\Autounattend.template.xml",
 
     [string]$Output = 'X:\Autoinstall\Autounattend.xml'
@@ -25,6 +29,15 @@ if ([regex]::Matches($Content, '__TARGET_DISK__').Count -ne 1) {
 $Content = $Content.Replace(
     '__TARGET_DISK__',
     $DiskNumber.ToString()
+)
+
+if ([regex]::Matches($Content, '__MEDIA_ROOT__').Count -ne 1) {
+    throw 'Invalid media root placeholder.'
+}
+
+$Content = $Content.Replace(
+    '__MEDIA_ROOT__',
+    $MediaRoot
 )
 
 if ($Content -match '__[A-Z_]+__') {

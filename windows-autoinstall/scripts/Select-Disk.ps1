@@ -52,6 +52,10 @@ foreach ($Disk in Get-Disk) {
     elseif ($Disk.BusType -in @('Virtual', 'File Backed Virtual')) {
         $Priority = 2
     }
+    elseif ($Disk.BusType -eq 'SCSI' -and
+            $Disk.FriendlyName -eq 'Red Hat VirtIO') {
+        $Priority = 2
+    }
 
     if ($null -ne $Priority) {
         $Candidates += [PSCustomObject]@{

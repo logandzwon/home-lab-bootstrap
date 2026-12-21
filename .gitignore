@@ -23,3 +23,12 @@ Thumbs.db
 
 # Logs & exceptions
 *.log
+
+# Windows autoinstall downloaded binaries and generated files
+/windows-autoinstall/drivers/
+Autounattend.template.xml
+*.wim
+*.swm
+*.esd
+*.img
+*.qcow2

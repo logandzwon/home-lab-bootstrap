@@ -11,7 +11,7 @@ try {
         throw 'Installation orchestration script not found.'
     }
 
-    & $Script
+    & $Script -Execute
 }
 catch {
     Write-Host "AUTOINSTALL FAILED: $_" -ForegroundColor Red

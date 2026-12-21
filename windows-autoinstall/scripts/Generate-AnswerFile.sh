@@ -21,7 +21,7 @@ output = Path(sys.argv[3])
 if not password:
     raise SystemExit("Administrator password is empty.")
 
-for placeholder in ("__LADMIN_PASSWORD__", "__TARGET_DISK__"):
+for placeholder in ("__LADMIN_PASSWORD__", "__TARGET_DISK__", "__MEDIA_ROOT__"):
     if template.count(placeholder) != 1:
         raise SystemExit(f"Invalid placeholder: {placeholder}")
 
