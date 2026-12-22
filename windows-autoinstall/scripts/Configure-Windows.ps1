@@ -24,51 +24,21 @@ try {
         -PropertyType DWord `
         -Force | Out-Null
 
-    Write-Host '=== INSTALL OPENSSH SERVER ==='
+    Write-Host '=== ENABLE REMOTE DESKTOP ==='
 
-    $Capability = Get-WindowsCapability -Online |
-        Where-Object Name -like 'OpenSSH.Server*'
+    $TerminalServer = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
 
-    if ($Capability.State -ne 'Installed') {
-        Add-WindowsCapability -Online -Name $Capability.Name
-    }
+    Set-ItemProperty `
+        -Path $TerminalServer `
+        -Name fDenyTSConnections `
+        -Value 0
 
-    Set-Service -Name sshd -StartupType Automatic
-    Start-Service sshd
+    Set-ItemProperty `
+        -Path "$TerminalServer\WinStations\RDP-Tcp" `
+        -Name UserAuthentication `
+        -Value 1
 
-    Write-Host '=== CONFIGURE SSH FIREWALL ==='
-
-    $Rule = Get-NetFirewallRule `
-        -Name 'OpenSSH-Server-In-TCP' `
-        -ErrorAction SilentlyContinue
-
-    if ($Rule) {
-        Enable-NetFirewallRule -Name 'OpenSSH-Server-In-TCP'
-    }
-    else {
-        New-NetFirewallRule `
-            -Name 'OpenSSH-Server-In-TCP' `
-            -DisplayName 'OpenSSH Server' `
-            -Enabled True `
-            -Direction Inbound `
-            -Protocol TCP `
-            -LocalPort 22 `
-            -Action Allow | Out-Null
-    }
-
-    Write-Host '=== CONFIGURE POWERSHELL AS SSH DEFAULT SHELL ==='
-
-    New-Item -Path 'HKLM:\SOFTWARE\OpenSSH' -Force |
-        Out-Null
-
-    New-ItemProperty `
-        -Path 'HKLM:\SOFTWARE\OpenSSH' `
-        -Name DefaultShell `
-        -Value "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
-        -PropertyType String `
-        -Force | Out-Null
-
-    Restart-Service sshd
+    Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'
 
     Write-Host '=== DETECT VIRTUALIZATION ==='
 
