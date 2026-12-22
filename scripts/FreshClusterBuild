@@ -1,0 +1,1 @@
+ansible-playbook site.yml -e allow_new_osds=true
